@@ -72,6 +72,16 @@ input[type=number],input[type=text],input[type=search],select{width:100%;font:in
 .hits{list-style:none;padding:0;margin:6px 0 0}
 .hits button{width:100%;text-align:left;background:none;border:0;border-top:1px solid var(--line);padding:10px 2px;font:inherit;color:var(--ink);cursor:pointer;min-height:44px}
 .spin{animation:sp 1s linear infinite}@keyframes sp{to{transform:rotate(360deg)}}
+.wk{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:5px;margin-top:4px}
+.wk label{text-align:center;font-weight:600;font-size:13px;color:var(--ink)}
+.wk input{width:100%;font:inherit;font-size:16px;text-align:center;padding:8px 0;min-height:44px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink)}
+.wk button{min-height:36px;border-radius:9px;border:1px solid var(--line);background:transparent;color:var(--mute);font:inherit;font-size:12px;cursor:pointer;padding:0}
+.wk button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.fig.soc{height:210px}
+.warnbox{margin-top:10px;border-radius:12px;padding:10px 12px;background:light-dark(#fff1e9,#33211a);font-size:14px}
+.okbox{margin-top:10px;border-radius:12px;padding:10px 12px;background:light-dark(#eef8f2,#173025);font-size:14px}
+#weekT td{text-align:right;padding:7px 4px;border-top:1px solid var(--line);white-space:nowrap}
+#weekT th{text-align:right}#weekT td:first-child,#weekT th:first-child{text-align:left}
 @media (prefers-reduced-motion:reduce){.spin{animation:none}}
 </style>
 </head>
@@ -92,6 +102,17 @@ input[type=number],input[type=text],input[type=search],select{width:100%;font:in
     </div>
     <div id="result" class="res"><div class="when">Lade Vorhersage …</div></div>
     <ul class="plan" id="plan"></ul>
+  </section>
+
+  <section class="card" aria-labelledby="h-week">
+    <h2 id="h-week">Wochenprognose Ladestand</h2>
+    <p class="sub">Geplante km pro Wochentag. „weg“ heißt: Auto ist tagsüber nicht zu Hause und kann dann nicht mit Sonne laden.</p>
+    <div class="wk" id="wk"></div>
+    <div id="weekMsg"></div>
+    <div class="fig soc"><svg id="socChart" role="img" aria-label="Prognose des Ladestands über die nächsten 7 Tage"></svg></div>
+    <div class="leg"><span><i style="background:var(--go)"></i>Ladestand</span><span><i style="background:var(--sun)"></i>Ziel (Ladelimit)</span><span><i style="background:var(--warn);opacity:.35"></i>unter Reserve</span></div>
+    <div class="scroll"><table id="weekT"></table></div>
+    <p class="note" id="weekNote"></p>
   </section>
 
   <section class="card" aria-labelledby="h-pv">
@@ -127,6 +148,11 @@ input[type=number],input[type=text],input[type=search],select{width:100%;font:in
     <div><label for="phases">Anschluss</label><select id="phases"><option value="3">3-phasig</option><option value="1">1-phasig</option></select></div>
     <div><label for="minA">Min. Ladestrom (A)</label><input type="number" id="minA" step="1" min="5" max="16" inputmode="numeric"></div>
     <div><label for="maxA">Max. Ladestrom (A)</label><input type="number" id="maxA" step="1" min="5" max="32" inputmode="numeric"></div>
+    <div><label for="cons">Verbrauch (kWh/100 km)</label><input type="text" id="cons" inputmode="decimal" autocomplete="off">
+      <div class="hint">Model Y: Sommer ≈ 15, Winter ≈ 20</div></div>
+    <div><label for="reserve">Reserve (%)</label><input type="number" id="reserve" step="5" min="0" max="50" inputmode="numeric"></div>
+    <div><label for="awayFrom">Abfahrt (Uhr)</label><input type="number" id="awayFrom" step="1" min="0" max="23" inputmode="numeric"></div>
+    <div><label for="awayTo">Rückkehr (Uhr)</label><input type="number" id="awayTo" step="1" min="1" max="24" inputmode="numeric"></div>
     <div class="full"><label for="minSun">Laden ab Solaranteil</label><select id="minSun">
       <option value="1">100 % – nur reiner Überschuss</option><option value="0.75">75 % – etwas Netzstrom ok</option><option value="0.5">50 % – halb Sonne, halb Netz</option></select>
       <div class="hint">Der Tesla braucht eine Mindestleistung. Hier legst du fest, ab wie viel Sonnenanteil eine Stunde zählt.</div></div>
@@ -137,13 +163,15 @@ input[type=number],input[type=text],input[type=search],select{width:100%;font:in
 <script>
 {
 const MODELS=[['icon_seamless','DWD ICON','ICON'],['ecmwf_ifs025','ECMWF','ECMWF'],['gfs_seamless','NOAA GFS','GFS'],['meteofrance_seamless','Météo-France','MF'],['ukmo_seamless','UK Met Office','UKMO'],['gem_seamless','Kanada GEM','GEM']];
-const DEF={name:'München',lat:48.14,lon:11.58,kwp:10,base:0.5,tilt:30,az:'0',cap:75,phases:'3',minA:6,maxA:16,minSun:'1',soc:50,target:80};
+const DEF={name:'München',lat:48.14,lon:11.58,kwp:10,base:0.5,tilt:30,az:'0',cap:75,phases:'3',minA:6,maxA:16,minSun:'1',soc:50,target:80,cons:18,reserve:20,awayFrom:7,awayTo:17,
+  km:{1:30,2:30,3:30,4:30,5:30,6:0,0:0},away:{1:false,2:false,3:false,4:false,5:false,6:false,0:false}};
 const PR=0.85, EFF=0.9, V=230;
 const $=id=>document.getElementById(id);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const load=(k,d)=>{try{const v=localStorage.getItem(k);return v?JSON.parse(v):d}catch(e){return d}};
 const save=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
 let S=Object.assign({},DEF,load('sl-settings',{}));
+S.km=Object.assign({},DEF.km,S.km);S.away=Object.assign({},DEF.away,S.away);
 let F=load('sl-forecast',null); // cached forecast
 const WD=['So','Mo','Di','Mi','Do','Fr','Sa'];
 const pd=s=>{const[y,m,d]=s.slice(0,10).split('-').map(Number);return new Date(y,m-1,d)};
@@ -187,8 +215,11 @@ function plan(){
   const hrs=F.time.map((t,i)=>{
     const end=new Date(t);const start=new Date(end-36e5);
     const pv=F.gti[i]/1000*S.kwp*PR, sur=Math.max(0,pv-S.base);
-    let p=0; if(end>now&&sur>=minKW*minSun) p=Math.min(maxKW,Math.max(minKW,sur));
-    return{t,start,end,day:t.slice(0,10),sur,p,solar:Math.min(p,sur)};
+    const wd=start.getDay(),hr=start.getHours();
+    const away=S.away[wd]&&hr>=S.awayFrom&&hr<S.awayTo;
+    let p=0; if(!away&&end>now&&sur>=minKW*minSun) p=Math.min(maxKW,Math.max(minKW,sur));
+    const day=`${start.getFullYear()}-${String(start.getMonth()+1).padStart(2,'0')}-${String(start.getDate()).padStart(2,'0')}`;
+    return{t,start,end,day,wd,hr,away,sur,p,solar:Math.min(p,sur)};
   });
   // first hour (current) counts only partially
   for(const h of hrs){if(h.start<now&&h.end>now){const f=(h.end-now)/36e5;h.p*=f;h.solar*=f}}
@@ -205,6 +236,69 @@ function plan(){
   for(const h of hrs){if(h.p>0){if(cur&&+cur.to===+h.start&&cur.day===h.day){cur.to=h.end;cur.e+=h.p*EFF}else{cur={day:h.day,from:h.start,to:h.end,e:h.p*EFF}}if(!best||cur.e>best.e)best=cur}else cur=null}
   return{hrs,need,got,win,best,minKW,maxKW};
 }
+
+/* ---------- week forecast ---------- */
+function simWeek(P){
+  const now=new Date(),cap=S.cap,lim=S.target/100*cap,res=S.reserve/100;
+  let e=S.soc/100*cap,short=0;
+  const pts=[{t:now,v:e/cap}],days={};
+  for(const h of P.hrs){
+    if(h.end<=now)continue;
+    const D=days[h.day]||(days[h.day]={day:h.day,wd:h.wd,km:+S.km[h.wd]||0,sol:0,drv:0,min:1,end:0});
+    // driving: half on departure, half on return
+    let km=0; if(D.km>0){if(h.hr===S.awayFrom)km+=D.km/2;if(h.hr===S.awayTo-1)km+=D.km/2}
+    const de=km*S.cons/100; D.drv+=de; e-=de;
+    if(e<0){short+=-e;e=0}
+    if(h.p>0&&e<lim){const c=Math.min(h.p*EFF,lim-e);e+=c;D.sol+=c}
+    const v=e/cap;D.min=Math.min(D.min,v);D.end=v;
+    pts.push({t:h.end,v});
+  }
+  const list=Object.values(days);
+  const low=list.filter(d=>d.min<res);
+  return{pts,list,low,short,res};
+}
+function renderWeek(){
+  const W=$('wk');
+  if(!W.dataset.built){
+    const order=[1,2,3,4,5,6,0];
+    W.innerHTML=order.map(d=>`<label for="km${d}">${WD[d]}</label>`).join('')+
+      order.map(d=>`<input id="km${d}" data-d="${d}" type="text" inputmode="numeric" aria-label="km am ${WD[d]}" autocomplete="off">`).join('')+
+      order.map(d=>`<button type="button" data-d="${d}" aria-label="${WD[d]} tagsüber unterwegs">weg</button>`).join('');
+    W.dataset.built=1;
+    W.addEventListener('input',ev=>{const i=ev.target;if(!i.dataset.d)return;const v=parseInt(i.value.replace(/\D/g,''),10);S.km[i.dataset.d]=isNaN(v)?0:Math.min(v,2000);save('sl-settings',S);renderCharge();renderWeek()});
+    W.addEventListener('click',ev=>{const b=ev.target.closest('button');if(!b)return;const d=b.dataset.d;S.away[d]=!S.away[d];save('sl-settings',S);renderCharge();renderWeek()});
+  }
+  for(const d of[0,1,2,3,4,5,6]){const i=$('km'+d);if(document.activeElement!==i)i.value=S.km[d]||'';W.querySelector(`button[data-d="${d}"]`).setAttribute('aria-pressed',S.away[d]?'true':'false')}
+  const M=$('weekMsg'),T=$('weekT');
+  if(!F||!F._p){M.innerHTML='';T.innerHTML='';$('socChart').innerHTML='';return}
+  const R=simWeek(F._p);F._w=R;
+  const pc=v=>Math.round(v*100)+' %';
+  if(R.short>0.05){const d=R.list.find(x=>x.min<=0);M.innerHTML=`<div class="warnbox"><b>Reicht nicht:</b> ${d?esc(dayName(d.day)):'Diese Woche'} ist der Akku leer – es fehlen etwa ${fmt(R.short)} kWh. Vorher am Netz nachladen.</div>`}
+  else if(R.low.length){const d=R.low[0];M.innerHTML=`<div class="warnbox"><b>${esc(dayName(d.day))}</b> fällt der Ladestand auf ${pc(d.min)} – unter deine Reserve von ${S.reserve} %. Am Vorabend am Netz nachladen.</div>`}
+  else{const mn=Math.min(...R.list.map(d=>d.min));M.innerHTML=`<div class="okbox">Mit Sonne allein bleibst du die ganze Woche über ${pc(mn)}.</div>`}
+  T.innerHTML=`<thead><tr><th>Tag</th><th>km</th><th>Fahrt</th><th>Sonne</th><th>Abends</th></tr></thead><tbody>`+
+    R.list.map(d=>`<tr><td>${esc(dayShort(d.day))}${S.away[d.wd]?' <span class="hint">weg</span>':''}</td><td>${d.km}</td><td>${d.drv>0.05?'−'+fmt(d.drv):'–'}</td><td>${d.sol>0.05?'+'+fmt(d.sol):'–'}</td><td style="font-weight:700;color:${d.min<R.res?'var(--warn)':'inherit'}">${pc(d.end)}</td></tr>`).join('')+'</tbody>';
+  $('weekNote').textContent=`Fahrt und Sonne in kWh. Annahme: ${fmt(S.cons)} kWh/100 km, Abfahrt ${S.awayFrom} Uhr, Rückkehr ${S.awayTo} Uhr (je halbe Strecke). Geladen wird nur mit Sonne bis zum Ziel von ${S.target} %.`;
+  drawSoc();
+}
+function drawSoc(){
+  const s=$('socChart');const R=F&&F._w;if(!R){s.innerHTML='';return}
+  const W=s.clientWidth,H=s.clientHeight;if(!W)return;
+  const L=34,Rm=8,top=10,bot=22,cw=W-L-Rm,ch=H-top-bot;
+  const t0=+R.pts[0].t,t1=+R.pts[R.pts.length-1].t;
+  const x=t=>L+(+t-t0)/(t1-t0||1)*cw, y=v=>top+(1-v)*ch;
+  let o=`<rect x="${L}" y="${y(R.res)}" width="${cw}" height="${(R.res*ch).toFixed(1)}" fill="var(--warn)" opacity=".14"/>`;
+  for(const g of[0,.2,.5,.8,1])o+=`<line x1="${L}" x2="${W-Rm}" y1="${y(g)}" y2="${y(g)}" stroke="var(--line)"/><text x="${L-5}" y="${y(g)+4}" text-anchor="end" font-size="11" fill="var(--mute)">${g*100}</text>`;
+  // day separators
+  let last='';for(const p of R.pts){const d=new Date(p.t);if(d.getHours()===0&&d.getMinutes()===0){const X=x(p.t);o+=`<line x1="${X}" x2="${X}" y1="${top}" y2="${H-bot}" stroke="var(--line)"/>`}}
+  R.list.forEach(d=>{const st=Math.max(t0,+pd(d.day)),en=Math.min(t1,+pd(d.day)+864e5);if(en-st<3*36e5)return;const lab=W<520?(dayShort(d.day)==='Heute'?'Heute':WD[d.wd]):dayShort(d.day);o+=`<text x="${((x(st)+x(en))/2).toFixed(1)}" y="${H-6}" text-anchor="middle" font-size="12" fill="var(--mute)">${esc(lab)}</text>`});
+  const ty=y(S.target/100);o+=`<line x1="${L}" x2="${W-Rm}" y1="${ty}" y2="${ty}" stroke="var(--sun)" stroke-width="2" stroke-dasharray="5 4"/>`;
+  const line=R.pts.map((p,i)=>(i?'L':'M')+x(p.t).toFixed(1)+','+y(p.v).toFixed(1)).join('');
+  o+=`<path d="${line}L${x(t1).toFixed(1)},${y(0)}L${L},${y(0)}Z" fill="var(--go)" opacity=".13"/><path d="${line}" fill="none" stroke="var(--go)" stroke-width="2.5" stroke-linejoin="round"/>`;
+  const lp=R.pts[R.pts.length-1];o+=`<circle cx="${x(lp.t)}" cy="${y(lp.v)}" r="4" fill="var(--go)"/>`;
+  s.innerHTML=o;
+}
+const socRO=new ResizeObserver(drawSoc);socRO.observe($('socChart'));
 
 /* ---------- render ---------- */
 const tm=d=>d.getHours()+':'+String(d.getMinutes()).padStart(2,'0');
@@ -270,8 +364,8 @@ function renderSun(){
 
 function renderAll(){
   $('loc').textContent=S.name;
-  renderCharge();renderSun();
-  if(F)$('stamp').textContent=`Stand ${new Date(F.at).toLocaleString('de-DE',{weekday:'short',hour:'2-digit',minute:'2-digit'})} · ${fmt(S.kwp)} kWp, ${S.phases}-phasig ${S.minA}–${S.maxA} A, Akku ${S.cap} kWh`;
+  renderCharge();renderWeek();renderSun();
+  if(F)$('stamp').textContent=`Stand ${new Date(F.at).toLocaleString('de-DE',{weekday:'short',hour:'2-digit',minute:'2-digit'})} · ${fmt(S.kwp)} kWp, ${fmt(S.cons)} kWh/100 km, ${S.phases}-phasig ${S.minA}–${S.maxA} A, Akku ${S.cap} kWh`;
 }
 
 let busy=false;
@@ -284,11 +378,11 @@ async function refresh(){
 
 /* ---------- controls ---------- */
 $('soc').value=S.soc;$('target').value=S.target;
-$('soc').addEventListener('input',e=>{S.soc=+e.target.value;save('sl-settings',S);renderCharge()});
-$('target').addEventListener('input',e=>{S.target=+e.target.value;save('sl-settings',S);renderCharge()});
+$('soc').addEventListener('input',e=>{S.soc=+e.target.value;save('sl-settings',S);renderCharge();renderWeek()});
+$('target').addEventListener('input',e=>{S.target=+e.target.value;save('sl-settings',S);renderCharge();renderWeek()});
 $('refresh').addEventListener('click',refresh);
 
-const fields=['kwp','base','tilt','az','cap','phases','minA','maxA','minSun'];
+const fields=['kwp','base','tilt','az','cap','phases','minA','maxA','minSun','cons','reserve','awayFrom','awayTo'];
 let pending=null;
 $('openSet').addEventListener('click',()=>{for(const f of fields)$(f).value=typeof S[f]==='number'?String(S[f]).replace('.',','):S[f];pending=null;$('hits').innerHTML='';$('q').value='';$('curLoc').textContent='Aktuell: '+S.name;$('set').showModal()});
 let qt;
@@ -306,7 +400,7 @@ $('set').addEventListener('close',()=>{
   if($('set').returnValue!=='save')return;
   const old=`${S.lat},${S.lon},${S.tilt},${S.az}`;
   for(const f of fields){const v=$(f).value.trim().replace(',','.');S[f]=['az','phases','minSun'].includes(f)?v:(isNaN(+v)||v===''?S[f]:+v)}
-  if(S.minA>S.maxA)S.maxA=S.minA;
+  if(S.minA>S.maxA)S.maxA=S.minA;if(S.awayTo<=S.awayFrom)S.awayTo=Math.min(24,S.awayFrom+1);
   if(pending)Object.assign(S,pending);
   save('sl-settings',S);
   if(`${S.lat},${S.lon},${S.tilt},${S.az}`!==old){F=null;renderAll();refresh()}else renderAll();
