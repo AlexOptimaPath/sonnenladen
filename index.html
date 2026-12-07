@@ -104,6 +104,13 @@ input[type=number],input[type=text],input[type=search],select{width:100%;font:in
     <ul class="plan" id="plan"></ul>
   </section>
 
+  <section class="card" aria-labelledby="h-pv">
+    <h2 id="h-pv">Solarüberschuss pro Stunde</h2>
+    <p class="sub" id="pvSub">PV-Leistung minus Hausverbrauch, Mittel aller Modelle</p>
+    <div class="fig"><svg id="chart" role="img" aria-label="Stündlicher Solarüberschuss der nächsten 7 Tage"></svg></div>
+    <div class="leg"><span><i style="background:var(--go)"></i>geplantes Laden</span><span><i style="background:var(--sun)"></i>Überschuss</span><span><i style="background:var(--warn);height:2px"></i>Ladeschwelle <span id="minLbl"></span></span></div>
+  </section>
+
   <section class="card" aria-labelledby="h-week">
     <h2 id="h-week">Wochenprognose Ladestand</h2>
     <p class="sub">Geplante km pro Wochentag. „weg“ heißt: Auto ist tagsüber nicht zu Hause und kann dann nicht mit Sonne laden.</p>
@@ -113,13 +120,6 @@ input[type=number],input[type=text],input[type=search],select{width:100%;font:in
     <div class="leg"><span><i style="background:var(--go)"></i>Ladestand</span><span><i style="background:var(--sun)"></i>Ziel (Ladelimit)</span><span><i style="background:var(--warn);opacity:.35"></i>unter Reserve</span></div>
     <div class="scroll"><table id="weekT"></table></div>
     <p class="note" id="weekNote"></p>
-  </section>
-
-  <section class="card" aria-labelledby="h-pv">
-    <h2 id="h-pv">Solarüberschuss pro Stunde</h2>
-    <p class="sub" id="pvSub">PV-Leistung minus Hausverbrauch, Mittel aller Modelle</p>
-    <div class="fig"><svg id="chart" role="img" aria-label="Stündlicher Solarüberschuss der nächsten 7 Tage"></svg></div>
-    <div class="leg"><span><i style="background:var(--go)"></i>geplantes Laden</span><span><i style="background:var(--sun)"></i>Überschuss</span><span><i style="background:var(--warn);height:2px"></i>Ladeschwelle <span id="minLbl"></span></span></div>
   </section>
 
   <section class="card" aria-labelledby="h-sun">
