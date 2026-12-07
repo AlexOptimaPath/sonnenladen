@@ -163,7 +163,7 @@ input[type=number],input[type=text],input[type=search],select{width:100%;font:in
 <script>
 {
 const MODELS=[['icon_seamless','DWD ICON','ICON'],['ecmwf_ifs025','ECMWF','ECMWF'],['gfs_seamless','NOAA GFS','GFS'],['meteofrance_seamless','Météo-France','MF'],['ukmo_seamless','UK Met Office','UKMO'],['gem_seamless','Kanada GEM','GEM']];
-const DEF={name:'München',lat:48.14,lon:11.58,kwp:10,base:0.5,tilt:30,az:'0',cap:75,phases:'3',minA:6,maxA:16,minSun:'1',soc:50,target:80,cons:18,reserve:20,awayFrom:7,awayTo:17,
+const DEF={name:'71636 Ludwigsburg',lat:48.897,lon:9.192,kwp:10,base:0.5,tilt:30,az:'0',cap:75,phases:'3',minA:6,maxA:16,minSun:'1',soc:50,target:80,cons:18,reserve:20,awayFrom:7,awayTo:17,
   km:{1:30,2:30,3:30,4:30,5:30,6:0,0:0},away:{1:false,2:false,3:false,4:false,5:false,6:false,0:false}};
 const PR=0.85, EFF=0.9, V=230;
 const $=id=>document.getElementById(id);
@@ -171,7 +171,9 @@ const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'
 const load=(k,d)=>{try{const v=localStorage.getItem(k);return v?JSON.parse(v):d}catch(e){return d}};
 const save=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
 let S=Object.assign({},DEF,load('sl-settings',{}));
-S.km=Object.assign({},DEF.km,S.km);S.away=Object.assign({},DEF.away,S.away);
+S.km=Object.assign({},DEF.km,S.km);
+// old default location (München) -> new default
+if(S.name==='München'&&S.lat===48.14&&S.lon===11.58)Object.assign(S,{name:DEF.name,lat:DEF.lat,lon:DEF.lon});S.away=Object.assign({},DEF.away,S.away);
 let F=load('sl-forecast',null); // cached forecast
 const WD=['So','Mo','Di','Mi','Do','Fr','Sa'];
 const pd=s=>{const[y,m,d]=s.slice(0,10).split('-').map(Number);return new Date(y,m-1,d)};
