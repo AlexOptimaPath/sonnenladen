@@ -3,7 +3,14 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Sonnenladen</title>
+<title>Sonnenladen – Solarladen mit 7-Tage-Prognose</title>
+<meta name="description" content="Wann lohnt sich Laden mit Sonnenstrom? Sonnenstunden aus 7 Wetterquellen, Ladeplan und Wochenprognose für den Ladestand deines E-Autos.">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Sonnenladen – Solarladen mit 7-Tage-Prognose">
+<meta property="og:description" content="Sonnenstunden aus 7 Wetterquellen, Ladeplan und Wochenprognose für den Ladestand deines E-Autos.">
+<meta property="og:url" content="https://alexoptimapath.github.io/sonnenladen/">
+<meta property="og:image" content="https://alexoptimapath.github.io/sonnenladen/icon-512.png">
+<meta name="twitter:card" content="summary">
 <meta name="theme-color" content="#ffc21a">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
@@ -15,9 +22,9 @@
 <style>
 /* VOICE: ruhiges Werkzeug, eine klare Antwort zuerst.
    IDEA: wie ein Ladeplan am Wallbox-Display – Sonne rein, Prozent raus.
-   PICTURE: großer Ergebnisblock + Stundenbalken des Solarüberschusses.
+   PICTURE: Ergebnisblock + Stundenbalken des Solarüberschusses + Ladestandskurve.
    COLOUR and TYPE: Sonnengelb als Feld, Tiefgrün für Laden, System-Schrift (iOS).
-   LAYOUT: eine Spalte, max. 600px, Karten untereinander. */
+   LAYOUT: eine Spalte am Handy, ab 900px zwei Spalten. */
 :root{color-scheme:light dark;
   --bg:light-dark(#fffaf0,#14130f);--card:light-dark(#ffffff,#1f1d17);--ink:light-dark(#1d1b16,#f4f0e4);
   --mute:light-dark(#6d675a,#a8a08c);--line:light-dark(#ece4d2,#353126);
@@ -43,19 +50,28 @@ input[type=range]{width:100%;height:44px;accent-color:var(--go)}
 .res.bad{background:light-dark(#fff1e9,#33211a)}
 .res .when{font-size:clamp(19px,5vw,24px);font-weight:700;line-height:1.15;text-wrap:balance}
 .res p{margin:6px 0 0;font-size:15px}
+.res .note{font-size:13px}
+.alts{display:grid;gap:8px;margin-top:12px}
+.alt{appearance:none;text-align:left;border:1px solid var(--go);background:var(--card);color:var(--ink);border-radius:12px;padding:9px 12px;font:inherit;font-weight:600;cursor:pointer;min-height:44px}
+.alt small{display:block;font-weight:400;font-size:13px;color:var(--mute)}
 .plan{list-style:none;padding:0;margin:12px 0 0}
 .plan li{display:flex;justify-content:space-between;gap:10px;padding:9px 0;border-top:1px solid var(--line);font-variant-numeric:tabular-nums}
 .plan li b{white-space:nowrap}.plan li span{white-space:nowrap;color:var(--mute)}
+.dot{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:6px;vertical-align:1px}
+.c0{background:var(--go)}.c1{background:var(--sun)}.c2{background:var(--warn)}
 .fig{position:relative;height:190px;margin-top:6px}.fig svg{position:absolute;inset:0;width:100%;height:100%}
 .leg{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:13px;color:var(--mute);margin-top:6px}
 .leg i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:5px;vertical-align:-1px}
+.leg i.dot{border-radius:50%;margin-right:5px}
 .scroll{overflow-x:auto}
 table{border-collapse:collapse;width:100%;font-size:14px;font-variant-numeric:tabular-nums}
 th{font-weight:600;font-size:12px;color:var(--mute);padding:6px 2px;text-align:center;white-space:nowrap}
 th:first-child,td:first-child{text-align:left;padding-left:0;white-space:nowrap}
 td{padding:2px;text-align:center}
-td.h{border-radius:7px;height:36px;min-width:34px;font-size:13px}
+td.h{border-radius:7px;height:36px;min-width:40px;font-size:13px}
 td.avg{font-weight:700}
+td.sp{font-size:13px;color:var(--mute);white-space:nowrap;padding:0 6px}
+#sunT th:first-child,#sunT td:first-child{position:sticky;left:0;z-index:1;background:var(--card);padding-right:8px}
 .note{font-size:13px;color:var(--mute);margin-top:10px}
 .err{color:var(--warn);font-size:14px}
 dialog{border:0;border-radius:20px;padding:0;width:min(560px,calc(100vw - 20px));max-height:calc(100dvh - 40px);background:var(--card);color:var(--ink)}
@@ -75,13 +91,21 @@ input[type=number],input[type=text],input[type=search],select{width:100%;font:in
 .wk{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:5px;margin-top:4px}
 .wk label{text-align:center;font-weight:600;font-size:13px;color:var(--ink)}
 .wk input{width:100%;font:inherit;font-size:16px;text-align:center;padding:8px 0;min-height:44px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink)}
+.wk input.past{opacity:.45}
 .wk button{min-height:36px;border-radius:9px;border:1px solid var(--line);background:transparent;color:var(--mute);font:inherit;font-size:12px;cursor:pointer;padding:0}
 .wk button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.wkn{font-size:11px;color:var(--mute);text-align:center;line-height:1.2}
 .fig.soc{height:210px}
-.warnbox{margin-top:10px;border-radius:12px;padding:10px 12px;background:light-dark(#fff1e9,#33211a);font-size:14px}
-.okbox{margin-top:10px;border-radius:12px;padding:10px 12px;background:light-dark(#eef8f2,#173025);font-size:14px}
+.box{margin-top:10px;border-radius:12px;padding:10px 12px;font-size:14px}
+.warnbox{background:light-dark(#fff1e9,#33211a)}
+.okbox{background:light-dark(#eef8f2,#173025)}
+.neutralbox{background:light-dark(#f3efe6,#2a2820)}
 #weekT td{text-align:right;padding:7px 4px;border-top:1px solid var(--line);white-space:nowrap}
 #weekT th{text-align:right}#weekT td:first-child,#weekT th:first-child{text-align:left}
+@media (min-width:900px){
+  main{max-width:1180px}header .in{max-width:1152px}
+  .cols{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:0 18px;align-items:start}
+}
 @media (prefers-reduced-motion:reduce){.spin{animation:none}}
 </style>
 </head>
@@ -92,6 +116,8 @@ input[type=number],input[type=text],input[type=search],select{width:100%;font:in
   <button class="ib" id="openSet" aria-label="Einstellungen">⚙︎</button>
 </div></header>
 <main>
+ <div class="cols">
+  <div>
   <section class="card" aria-labelledby="h-charge">
     <h2 id="h-charge">Wann mit Sonne laden?</h2>
     <div class="socs">
@@ -101,6 +127,7 @@ input[type=number],input[type=text],input[type=search],select{width:100%;font:in
         <input type="range" id="target" min="10" max="100" step="5"></div>
     </div>
     <div id="result" class="res"><div class="when">Lade Vorhersage …</div></div>
+    <div class="alts" id="alts"></div>
     <ul class="plan" id="plan"></ul>
   </section>
 
@@ -110,7 +137,9 @@ input[type=number],input[type=text],input[type=search],select{width:100%;font:in
     <div class="fig"><svg id="chart" role="img" aria-label="Stündlicher Solarüberschuss der nächsten 7 Tage"></svg></div>
     <div class="leg"><span><i style="background:var(--go)"></i>geplantes Laden</span><span><i style="background:var(--sun)"></i>Überschuss</span><span><i style="background:var(--warn);height:2px"></i>Ladeschwelle <span id="minLbl"></span></span></div>
   </section>
+  </div>
 
+  <div>
   <section class="card" aria-labelledby="h-week">
     <h2 id="h-week">Wochenprognose Ladestand</h2>
     <p class="sub">Geplante km pro Wochentag. „weg“ heißt: Auto ist tagsüber nicht zu Hause und kann dann nicht mit Sonne laden.</p>
@@ -121,11 +150,15 @@ input[type=number],input[type=text],input[type=search],select{width:100%;font:in
     <div class="scroll"><table id="weekT"></table></div>
     <p class="note" id="weekNote"></p>
   </section>
+  </div>
+ </div>
 
   <section class="card" aria-labelledby="h-sun">
     <h2 id="h-sun">Sonnenstunden, 7 Tage</h2>
-    <p class="sub">Stunden Sonnenschein pro Tag je Quelle</p>
+    <p class="sub">Stunden Sonnenschein pro Tag. Der Punkt zeigt, wie einig sich die Quellen sind.</p>
     <div class="scroll"><table id="sunT"></table></div>
+    <div class="leg"><span><i class="dot c0"></i>sicher (Quellen &lt; 2 h auseinander)</span><span><i class="dot c1"></i>mittel (2–4 h)</span><span><i class="dot c2"></i>unsicher (&gt; 4 h)</span></div>
+    <div class="row" style="margin-top:10px"><button type="button" class="btn sec" id="srcT"></button></div>
     <p class="note" id="srcNote"></p>
   </section>
   <p class="note" id="stamp"></p>
@@ -135,7 +168,7 @@ input[type=number],input[type=text],input[type=search],select{width:100%;font:in
   <h2>Einstellungen <button class="ib" value="close" aria-label="Schließen">✕</button></h2>
   <div class="grid">
     <div class="full"><label for="q">Ort</label>
-      <div class="row"><input type="search" id="q" placeholder="z. B. München" autocomplete="off"><button type="button" class="btn sec" id="gps" aria-label="Aktueller Standort">📍</button></div>
+      <div class="row"><input type="search" id="q" placeholder="z. B. Ludwigsburg" autocomplete="off"><button type="button" class="btn sec" id="gps" aria-label="Aktueller Standort">📍</button></div>
       <ul class="hits" id="hits"></ul><div class="hint" id="curLoc"></div></div>
     <div><label for="kwp">PV-Leistung (kWp)</label><input type="text" id="kwp" inputmode="decimal" autocomplete="off"></div>
     <div><label for="base">Hausverbrauch tagsüber (kW)</label><input type="text" id="base" inputmode="decimal" autocomplete="off"></div>
@@ -153,6 +186,7 @@ input[type=number],input[type=text],input[type=search],select{width:100%;font:in
     <div><label for="reserve">Reserve (%)</label><input type="number" id="reserve" step="5" min="0" max="50" inputmode="numeric"></div>
     <div><label for="awayFrom">Abfahrt (Uhr)</label><input type="number" id="awayFrom" step="1" min="0" max="23" inputmode="numeric"></div>
     <div><label for="awayTo">Rückkehr (Uhr)</label><input type="number" id="awayTo" step="1" min="1" max="24" inputmode="numeric"></div>
+    <div><label for="price">Netzstrom (€/kWh)</label><input type="text" id="price" inputmode="decimal" autocomplete="off"></div>
     <div class="full"><label for="minSun">Laden ab Solaranteil</label><select id="minSun">
       <option value="1">100 % – nur reiner Überschuss</option><option value="0.75">75 % – etwas Netzstrom ok</option><option value="0.5">50 % – halb Sonne, halb Netz</option></select>
       <div class="hint">Der Tesla braucht eine Mindestleistung. Hier legst du fest, ab wie viel Sonnenanteil eine Stunde zählt.</div></div>
@@ -163,7 +197,7 @@ input[type=number],input[type=text],input[type=search],select{width:100%;font:in
 <script>
 {
 const MODELS=[['icon_seamless','DWD ICON','ICON'],['ecmwf_ifs025','ECMWF','ECMWF'],['gfs_seamless','NOAA GFS','GFS'],['meteofrance_seamless','Météo-France','MF'],['ukmo_seamless','UK Met Office','UKMO'],['gem_seamless','Kanada GEM','GEM']];
-const DEF={name:'71636 Ludwigsburg',lat:48.897,lon:9.192,kwp:10,base:0.5,tilt:30,az:'0',cap:75,phases:'3',minA:6,maxA:16,minSun:'1',soc:50,target:80,cons:18,reserve:20,awayFrom:7,awayTo:17,
+const DEF={name:'71636 Ludwigsburg',lat:48.897,lon:9.192,kwp:10,base:0.5,tilt:30,az:'0',cap:75,phases:'3',minA:6,maxA:16,minSun:'1',soc:50,target:80,cons:18,reserve:20,awayFrom:7,awayTo:17,price:0.35,allSrc:false,
   km:{1:30,2:30,3:30,4:30,5:30,6:0,0:0},away:{1:false,2:false,3:false,4:false,5:false,6:false,0:false}};
 const PR=0.85, EFF=0.9, V=230;
 const $=id=>document.getElementById(id);
@@ -171,16 +205,21 @@ const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'
 const load=(k,d)=>{try{const v=localStorage.getItem(k);return v?JSON.parse(v):d}catch(e){return d}};
 const save=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
 let S=Object.assign({},DEF,load('sl-settings',{}));
-S.km=Object.assign({},DEF.km,S.km);
+S.km=Object.assign({},DEF.km,S.km);S.away=Object.assign({},DEF.away,S.away);
 // old default location (München) -> new default
-if(S.name==='München'&&S.lat===48.14&&S.lon===11.58)Object.assign(S,{name:DEF.name,lat:DEF.lat,lon:DEF.lon});S.away=Object.assign({},DEF.away,S.away);
+if(S.name==='München'&&S.lat===48.14&&S.lon===11.58)Object.assign(S,{name:DEF.name,lat:DEF.lat,lon:DEF.lon});
 let F=load('sl-forecast',null); // cached forecast
 const WD=['So','Mo','Di','Mi','Do','Fr','Sa'];
+const ymd=d=>`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
 const pd=s=>{const[y,m,d]=s.slice(0,10).split('-').map(Number);return new Date(y,m-1,d)};
-const dayShort=s=>{const d=pd(s),t=new Date();t.setHours(0,0,0,0);return Math.round((d-t)/864e5)===0?'Heute':WD[d.getDay()]+' '+d.getDate()+'.'};
-const dayName=s=>{const d=pd(s),t=new Date();t.setHours(0,0,0,0);const diff=Math.round((d-t)/864e5);return diff===0?'Heute':diff===1?'Morgen':WD[d.getDay()]+' '+d.getDate()+'.'};
-const hh=s=>+s.slice(11,13);
+const diffDays=s=>{const t=new Date();t.setHours(0,0,0,0);return Math.round((pd(s)-t)/864e5)};
+const dayShort=s=>diffDays(s)===0?'Heute':WD[pd(s).getDay()]+' '+pd(s).getDate()+'.';
+const dayName=s=>{const k=diffDays(s);return k===0?'Heute':k===1?'Morgen':WD[pd(s).getDay()]+' '+pd(s).getDate()+'.'};
+const onDay=s=>{const k=diffDays(s);return k===0?'heute':k===1?'morgen':'am '+dayShort(s)};
+// one label style for both charts
+const dayLab=(s,W)=>W<520?(diffDays(s)===0?'Heute':WD[pd(s).getDay()]):dayShort(s);
 const fmt=(x,n=1)=>x.toLocaleString('de-DE',{minimumFractionDigits:n,maximumFractionDigits:n});
+const eur=x=>x.toLocaleString('de-DE',{style:'currency',currency:'EUR'});
 
 /* ---------- data ---------- */
 async function fetchAll(){
@@ -192,54 +231,142 @@ async function fetchAll(){
   const days=d0.daily.time;
   const sun={};
   for(const[m]of MODELS){const a=d0.daily['sunshine_duration_'+m];if(a&&a.some(v=>v!=null))sun[m]=a.map(v=>v==null?null:v/3600)}
-  // hourly mean GTI across models (and across faces for east/west, each face half the kWp)
+  // hourly GTI per model (east/west: mean of both faces = each face half the kWp)
   const time=d0.hourly.time;
-  const gti=time.map((_,i)=>{let tot=0;for(const o of om){let s=0,n=0;for(const[m]of MODELS){const v=o.hourly['global_tilted_irradiance_'+m]?.[i];if(v!=null){s+=v;n++}}tot+=n?s/n:0}return tot/om.length});
+  const mg={};
+  for(const[m]of MODELS){const arrs=om.map(o=>o.hourly['global_tilted_irradiance_'+m]);if(arrs.some(a=>!a))continue;
+    mg[m]=time.map((_,i)=>{let s=0;for(const a of arrs){if(a[i]==null)return null;s+=a[i]}return s/arrs.length})}
+  const gti=time.map((_,i)=>{const v=Object.values(mg).map(a=>a[i]).filter(x=>x!=null);return v.length?v.reduce((a,b)=>a+b,0)/v.length:0});
+  // per day: a cautious and an optimistic model (2nd lowest / 2nd highest daily total)
+  const dk=time.map(t=>ymd(new Date(new Date(t)-36e5)));
+  const gtiLo=gti.slice(),gtiHi=gti.slice();
+  for(const day of new Set(dk)){
+    const idx=dk.map((d,i)=>d===day?i:-1).filter(i=>i>=0);
+    const ms=Object.keys(mg).filter(m=>idx.every(i=>mg[m][i]!=null)).map(m=>({m,s:idx.reduce((a,i)=>a+mg[m][i],0)})).sort((a,b)=>a.s-b.s);
+    if(!ms.length)continue;
+    const lo=ms[ms.length>=4?1:0].m,hi=ms[ms.length>=4?ms.length-2:ms.length-1].m;
+    for(const i of idx){gtiLo[i]=mg[lo][i];gtiHi[i]=mg[hi][i]}
+  }
   // Bright Sky (DWD MOSMIX), optional
-  let mos=null;
+  let mos=null,mosSt='';
   try{
     const last=pd(days[6]);last.setDate(last.getDate()+1);
-    const ld=`${last.getFullYear()}-${String(last.getMonth()+1).padStart(2,'0')}-${String(last.getDate()).padStart(2,'0')}`;
-    const r=await fetch(`https://api.brightsky.dev/weather?lat=${S.lat}&lon=${S.lon}&date=${days[0]}&last_date=${ld}&tz=${encodeURIComponent(d0.timezone)}`);
+    const r=await fetch(`https://api.brightsky.dev/weather?lat=${S.lat}&lon=${S.lon}&date=${days[0]}&last_date=${ymd(last)}&tz=${encodeURIComponent(d0.timezone)}`);
     if(r.ok){const j=await r.json();const acc={},cnt={};
       for(const w of j.weather){const k=w.timestamp.slice(0,10);if(w.sunshine!=null){acc[k]=(acc[k]||0)+w.sunshine/60;cnt[k]=(cnt[k]||0)+1}}
       mos=days.map(k=>cnt[k]>=18?acc[k]:null);
       if(!mos.some(v=>v!=null))mos=null;
-      else{const st=j.sources?.[0];mos.station=st?(st.station_name||'')+(st.distance?` (${Math.round(st.distance/1000)} km)`:''):''}}
+      else{const st=j.sources?.[0];mosSt=st?(st.station_name||'')+(st.distance?` (${Math.round(st.distance/1000)} km)`:''):''}}
   }catch(e){}
-  return{days,sun,mos,mosSt:mos?.station||'',time,gti,tz:d0.timezone,at:Date.now(),key:`${S.lat},${S.lon},${S.tilt},${S.az}`};
+  return{days,sun,mos,mosSt,time,gti,gtiLo,gtiHi,tz:d0.timezone,at:Date.now(),key:`${S.lat},${S.lon},${S.tilt},${S.az}`};
 }
 
+/* ---------- reliability per day ---------- */
+function srcVals(i){const v=[];for(const[m]of MODELS){const a=F.sun[m];if(a&&a[i]!=null)v.push(a[i])}if(F.mos&&F.mos[i]!=null)v.push(F.mos[i]);return v}
+function conf(i){const v=srcVals(i);if(v.length<2)return null;const mn=Math.min(...v),mx=Math.max(...v),sp=mx-mn,c=sp<2?0:sp<4?1:2;return{c,mn,mx,lab:['sicher','mittel','unsicher'][c]}}
+const confDay=day=>{const i=F.days.indexOf(day);return i<0?null:conf(i)};
+const dot=c=>c?`<i class="dot c${c.c}" title="Prognose ${c.lab}: Quellen ${fmt(c.mn)}–${fmt(c.mx)} h Sonne"></i>`:'';
+
 /* ---------- charging model ---------- */
-function plan(){
-  const ph=+S.phases, minKW=ph*V*S.minA/1000, maxKW=ph*V*S.maxA/1000, minSun=+S.minSun;
+function plan(o={}){
+  const ph=+(o.phases??S.phases), minSun=+(o.minSun??S.minSun), G=o.gti||F.gti;
+  const minKW=ph*V*S.minA/1000, maxKW=ph*V*S.maxA/1000;
   const now=new Date();
   const hrs=F.time.map((t,i)=>{
     const end=new Date(t);const start=new Date(end-36e5);
-    const pv=F.gti[i]/1000*S.kwp*PR, sur=Math.max(0,pv-S.base);
+    const pv=G[i]/1000*S.kwp*PR, sur=Math.max(0,pv-S.base);
     const wd=start.getDay(),hr=start.getHours();
     const away=S.away[wd]&&hr>=S.awayFrom&&hr<S.awayTo;
     let p=0; if(!away&&end>now&&sur>=minKW*minSun) p=Math.min(maxKW,Math.max(minKW,sur));
-    const day=`${start.getFullYear()}-${String(start.getMonth()+1).padStart(2,'0')}-${String(start.getDate()).padStart(2,'0')}`;
-    return{t,start,end,day,wd,hr,away,sur,p,solar:Math.min(p,sur)};
+    return{t,start,end,day:ymd(start),wd,hr,away,sur,p,solar:Math.min(p,sur)};
   });
-  // first hour (current) counts only partially
+  // the current hour counts only partially
   for(const h of hrs){if(h.start<now&&h.end>now){const f=(h.end-now)/36e5;h.p*=f;h.solar*=f}}
   const need=Math.max(0,(S.target-S.soc)/100*S.cap);
-  let got=0;const used=[];
-  for(const h of hrs){if(got>=need)break;if(h.p>0){const e=Math.min(h.p*EFF,need-got);got+=e;used.push({...h,e});h.use=e}}
-  // windows per day
+  let got=0,solarE=0;const used=[];
+  for(const h of hrs){if(got>=need)break;if(h.p>0){const e=Math.min(h.p*EFF,need-got);got+=e;solarE+=h.solar*EFF*(e/(h.p*EFF));used.push({...h,e});h.use=e}}
   const win=[];
   for(const u of used){const w=win[win.length-1];
-    if(w&&w.day===u.day&&+w.to===+u.start){w.to=u.end;w.e+=u.e;w.solar+=u.solar*(u.e/(u.p*EFF))}
-    else win.push({day:u.day,from:u.start,to:u.end,e:u.e,solar:u.solar*(u.e/(u.p*EFF))})}
-  // best window regardless of need (largest solar kWh in one contiguous stretch)
+    if(w&&w.day===u.day&&+w.to===+u.start){w.to=u.end;w.e+=u.e}
+    else win.push({day:u.day,from:u.start,to:u.end,e:u.e})}
   let best=null,cur=null;
   for(const h of hrs){if(h.p>0){if(cur&&+cur.to===+h.start&&cur.day===h.day){cur.to=h.end;cur.e+=h.p*EFF}else{cur={day:h.day,from:h.start,to:h.end,e:h.p*EFF}}if(!best||cur.e>best.e)best=cur}else cur=null}
-  return{hrs,need,got,win,best,minKW,maxKW};
+  return{hrs,need,got,solarE,win,best,minKW,maxKW,ph};
+}
+// what would help if the sun alone is not enough
+function alternatives(P){
+  const c=[{minSun:'0.75',lab:'Mit 25 % Netzanteil rechnen'},{minSun:'0.5',lab:'Mit 50 % Netzanteil rechnen'},{phases:'1',lab:'1-phasig laden',hint:' (falls die Wallbox umschalten kann)'},{phases:'1',minSun:'0.5',lab:'1-phasig + 50 % Netzanteil'}];
+  return c.filter(a=>(a.minSun==null||+a.minSun<+S.minSun)&&(a.phases==null||a.phases!==S.phases))
+    .map(a=>({...a,P:plan(a)})).filter(a=>a.P.win.length&&a.P.got>P.got+0.5).slice(0,2);
 }
 
+/* ---------- render: recommendation ---------- */
+const tm=d=>d.getHours()+':'+String(d.getMinutes()).padStart(2,'0');
+const th=d=>d.getMinutes()?tm(d):String(d.getHours());
+let ALTS=[];
+function renderCharge(){
+  $('socV').textContent=S.soc;$('targetV').textContent=S.target;
+  const R=$('result'),L=$('plan'),A=$('alts');
+  A.innerHTML='';ALTS=[];
+  if(!F){R.className='res';R.innerHTML='<div class="when">Lade Vorhersage …</div>';L.innerHTML='';return}
+  const P=plan();F._p=P;
+  const pct=e=>Math.round(e/S.cap*100);
+  if(P.need<=0){R.className='res';R.innerHTML='<div class="when">Ziel schon erreicht</div><p>Kein Laden nötig.</p>';L.innerHTML='';drawChart();return}
+  const done=P.got>=P.need-0.01;
+  const gridKWh=Math.max(0,P.need-P.solarE);
+  const gridLine=gridKWh>0.5?`<p>Bis ${S.target} % fehlen ${fmt(gridKWh)} kWh aus dem Netz (≈ ${eur(gridKWh*S.price)} bei ${fmt(S.price,2)} €/kWh).</p>`:'';
+  const first=P.win[0];
+  if(!done){ALTS=alternatives(P);A.innerHTML=ALTS.map((a,i)=>{const w=a.P.win[0];return`<button type="button" class="alt" data-i="${i}">${esc(a.lab)}<small>${esc(dayShort(w.day))}, ${th(w.from)}–${th(w.to)} Uhr · insgesamt +${fmt(a.P.got)} kWh${a.hint?esc(a.hint):''}</small></button>`}).join('')}
+  if(S.minSun!=='1')A.insertAdjacentHTML('beforeend',`<button type="button" class="alt" data-reset="1">Zurück zu „nur Sonne“<small>Gerade gerechnet mit ${Math.round((1-S.minSun)*100)} % Netzanteil</small></button>`);
+  if(!first){
+    R.className='res bad';
+    R.innerHTML=`<div class="when">Kein Sonnenladen in 7 Tagen</div><p>Die Sonne reicht an keinem Tag für die Mindest-Ladeleistung von ${fmt(P.minKW)} kW (${P.ph}-phasig, ${S.minA} A).</p>${gridLine}${ALTS.length?'<p class="note">So ginge es trotzdem mit Sonne:</p>':''}`;
+    L.innerHTML='';drawChart();return}
+  const end=P.win[P.win.length-1];
+  const c=confDay(first.day);
+  let range='';
+  if(F.gtiLo){const lo=plan({gti:F.gtiLo}).got,hi=plan({gti:F.gtiHi}).got;if(Math.abs(hi-lo)>0.5)range=` Je nach Wettermodell ${fmt(lo)}–${fmt(hi)} kWh.`}
+  const share=Math.round(P.solarE/P.got*100);
+  R.className=done?'res':'res bad';
+  R.innerHTML=`<div class="when">${esc(dayName(first.day))}, ${tm(first.from)}–${tm(first.to)} Uhr</div>
+   <p>${done?`Ziel ${S.target} % erreicht ${esc(onDay(end.day))} gegen ${tm(end.to)} Uhr`:`Bis in 7 Tagen nur ${S.soc+pct(P.got)} % mit Sonne erreichbar`} · ${fmt(P.got)} kWh, davon ~${share} % Sonnenstrom.${range}</p>
+   ${c?`<p class="note">${dot(c)}Prognose ${esc(onDay(first.day))}: ${c.lab} – die Quellen sagen ${fmt(c.mn)}–${fmt(c.mx)} h Sonne.</p>`:''}
+   ${done?'':gridLine}
+   ${P.best&&(P.best.day!==first.day||+P.best.from!==+first.from)?`<p class="note">Stärkstes Fenster: ${esc(dayName(P.best.day))}, ${tm(P.best.from)}–${tm(P.best.to)} Uhr (bis ${fmt(P.best.e)} kWh)</p>`:''}`;
+  let soc=S.soc;
+  L.innerHTML=P.win.map(w=>{const a=soc;soc+=w.e/S.cap*100;return`<li><b>${dot(confDay(w.day))}${esc(dayShort(w.day))}, ${th(w.from)}–${th(w.to)} Uhr</b><span>${fmt(w.e)} kWh</span><span>${Math.round(a)} → ${Math.round(soc)} %</span></li>`}).join('');
+  drawChart();
+}
+$('alts').addEventListener('click',ev=>{const b=ev.target.closest('.alt');if(!b)return;if(b.dataset.reset){S.minSun='1';save('sl-settings',S);renderAll();return}const a=ALTS[+b.dataset.i];if(!a)return;
+  if(a.minSun!=null)S.minSun=a.minSun;if(a.phases!=null)S.phases=a.phases;save('sl-settings',S);renderAll()});
+
+/* ---------- render: surplus chart ---------- */
+function drawChart(){
+  const s=$('chart');if(!F||!F._p){s.innerHTML='';return}
+  const W=s.clientWidth,H=s.clientHeight;if(!W)return;
+  const P=F._p;
+  const vis=P.hrs.filter(h=>h.hr>=6&&h.hr<20); // daylight hours only
+  const L=30,top=16,bot=22,ch=H-top-bot,cw=W-L;
+  const mx=Math.max(P.minKW*+S.minSun*1.15,...vis.map(h=>h.sur),1);
+  const bw=cw/vis.length;
+  const y=v=>top+ch-v/mx*ch;
+  const step=[0.5,1,2,2.5,5,10].find(st=>mx/st<=4)||20;
+  let out=`<text x="2" y="10" font-size="11" fill="var(--mute)">kW</text>`;
+  for(let v=0;v<=mx+1e-9;v+=step)out+=`<line x1="${L}" x2="${W}" y1="${y(v).toFixed(1)}" y2="${y(v).toFixed(1)}" stroke="var(--line)"/><text x="${L-5}" y="${(y(v)+4).toFixed(1)}" text-anchor="end" font-size="11" fill="var(--mute)">${fmt(v,step<1?1:0)}</text>`;
+  const now=new Date();
+  vis.forEach((h,i)=>{const x=L+i*bw;const hgt=h.sur/mx*ch;if(hgt>0.5)out+=`<rect x="${(x+bw*0.12).toFixed(1)}" y="${y(h.sur).toFixed(1)}" width="${(bw*0.76).toFixed(1)}" height="${hgt.toFixed(1)}" rx="1.5" fill="${h.use?'var(--go)':'var(--sun)'}" opacity="${h.end<now?0.35:1}"/>`});
+  let last='';vis.forEach((h,i)=>{if(h.day!==last){last=h.day;const x=L+i*bw;out+=`<line x1="${x}" x2="${x}" y1="${top-6}" y2="${H-bot}" stroke="var(--line)"/><text x="${(x+bw*7).toFixed(1)}" y="${H-6}" text-anchor="middle" font-size="12" fill="var(--mute)">${esc(dayLab(h.day,W))}</text>`}});
+  const ly=y(P.minKW*+S.minSun);
+  out+=`<line x1="${L}" x2="${W}" y1="${ly}" y2="${ly}" stroke="var(--warn)" stroke-dasharray="4 3"/>`;$('minLbl').textContent=fmt(P.minKW*+S.minSun)+' kW';
+  s.innerHTML=out;
+}
+const chartRO=new ResizeObserver(drawChart);chartRO.observe($('chart'));
+
 /* ---------- week forecast ---------- */
+function todayStatus(){ // trips of today already behind us?
+  const h=new Date().getHours();
+  return h>=S.awayTo?'vorbei':h>S.awayFrom?'½ vorbei':'';
+}
 function simWeek(P){
   const now=new Date(),cap=S.cap,lim=S.target/100*cap,res=S.reserve/100;
   let e=S.soc/100*cap,short=0;
@@ -247,8 +374,7 @@ function simWeek(P){
   for(const h of P.hrs){
     if(h.end<=now)continue;
     const D=days[h.day]||(days[h.day]={day:h.day,wd:h.wd,km:+S.km[h.wd]||0,sol:0,drv:0,min:1,end:0});
-    // driving: half on departure, half on return
-    let km=0; if(D.km>0){if(h.hr===S.awayFrom)km+=D.km/2;if(h.hr===S.awayTo-1)km+=D.km/2}
+    let km=0; if(D.km>0){if(h.hr===S.awayFrom)km+=D.km/2;if(h.hr===S.awayTo-1)km+=D.km/2} // half out, half back
     const de=km*S.cons/100; D.drv+=de; e-=de;
     if(e<0){short+=-e;e=0}
     if(h.p>0&&e<lim){const c=Math.min(h.p*EFF,lim-e);e+=c;D.sol+=c}
@@ -256,113 +382,77 @@ function simWeek(P){
     pts.push({t:h.end,v});
   }
   const list=Object.values(days);
-  const low=list.filter(d=>d.min<res);
-  return{pts,list,low,short,res};
+  const st=todayStatus();if(list[0]&&diffDays(list[0].day)===0&&list[0].km>0)list[0].stat=st;
+  return{pts,list,low:list.filter(d=>d.min<res),short,res,sol:list.reduce((a,d)=>a+d.sol,0),drv:list.reduce((a,d)=>a+d.drv,0)};
 }
 function renderWeek(){
   const W=$('wk');
+  const order=[1,2,3,4,5,6,0];
   if(!W.dataset.built){
-    const order=[1,2,3,4,5,6,0];
     W.innerHTML=order.map(d=>`<label for="km${d}">${WD[d]}</label>`).join('')+
       order.map(d=>`<input id="km${d}" data-d="${d}" type="text" inputmode="numeric" aria-label="km am ${WD[d]}" autocomplete="off">`).join('')+
-      order.map(d=>`<button type="button" data-d="${d}" aria-label="${WD[d]} tagsüber unterwegs">weg</button>`).join('');
+      order.map(d=>`<button type="button" data-d="${d}" aria-label="${WD[d]} tagsüber unterwegs">weg</button>`).join('')+
+      order.map(d=>`<span class="wkn" id="kn${d}"></span>`).join('');
     W.dataset.built=1;
     W.addEventListener('input',ev=>{const i=ev.target;if(!i.dataset.d)return;const v=parseInt(i.value.replace(/\D/g,''),10);S.km[i.dataset.d]=isNaN(v)?0:Math.min(v,2000);save('sl-settings',S);renderCharge();renderWeek()});
     W.addEventListener('click',ev=>{const b=ev.target.closest('button');if(!b)return;const d=b.dataset.d;S.away[d]=!S.away[d];save('sl-settings',S);renderCharge();renderWeek()});
   }
-  for(const d of[0,1,2,3,4,5,6]){const i=$('km'+d);if(document.activeElement!==i)i.value=S.km[d]||'';W.querySelector(`button[data-d="${d}"]`).setAttribute('aria-pressed',S.away[d]?'true':'false')}
+  const tw=new Date().getDay(),st=todayStatus();
+  for(const d of order){const i=$('km'+d);if(document.activeElement!==i)i.value=String(S.km[d]||0);
+    i.classList.toggle('past',d===tw&&st==='vorbei'&&S.km[d]>0);$('kn'+d).textContent=d===tw&&S.km[d]>0?st:'';
+    W.querySelector(`button[data-d="${d}"]`).setAttribute('aria-pressed',S.away[d]?'true':'false')}
   const M=$('weekMsg'),T=$('weekT');
   if(!F||!F._p){M.innerHTML='';T.innerHTML='';$('socChart').innerHTML='';return}
   const R=simWeek(F._p);F._w=R;
   const pc=v=>Math.round(v*100)+' %';
-  if(R.short>0.05){const d=R.list.find(x=>x.min<=0);M.innerHTML=`<div class="warnbox"><b>Reicht nicht:</b> ${d?esc(dayName(d.day)):'Diese Woche'} ist der Akku leer – es fehlen etwa ${fmt(R.short)} kWh. Vorher am Netz nachladen.</div>`}
-  else if(R.low.length){const d=R.low[0];M.innerHTML=`<div class="warnbox"><b>${esc(dayName(d.day))}</b> fällt der Ladestand auf ${pc(d.min)} – unter deine Reserve von ${S.reserve} %. Am Vorabend am Netz nachladen.</div>`}
-  else{const mn=Math.min(...R.list.map(d=>d.min));M.innerHTML=`<div class="okbox">Mit Sonne allein bleibst du die ganze Woche über ${pc(mn)}.</div>`}
+  const lastD=R.list[R.list.length-1];
+  const minD=R.list.reduce((a,d)=>d.min<a.min?d:a,R.list[0]);
+  const noSun=R.sol<1;
+  if(R.short>0.05){const d=R.list.find(x=>x.min<=0);M.innerHTML=`<div class="box warnbox"><b>Reicht nicht:</b> ${d?esc(dayName(d.day)):'Diese Woche'} ist der Akku leer – es fehlen etwa ${fmt(R.short)} kWh. Vorher am Netz nachladen (≈ ${eur(R.short*S.price)}).</div>`}
+  else if(R.low.length){const d=R.low[0];M.innerHTML=`<div class="box warnbox">${noSun?'Ohne Sonnenladen fällt':'Trotz Sonne fällt'} der Ladestand ${esc(onDay(d.day))} auf ${pc(d.min)} – unter deine Reserve von ${S.reserve} %. Am Vorabend am Netz nachladen.</div>`}
+  else if(!noSun){M.innerHTML=`<div class="box okbox">Sonne bringt diese Woche +${fmt(R.sol)} kWh (≈ ${Math.round(R.sol/S.cap*100)} %). Tiefster Stand: ${pc(minD.min)} ${esc(onDay(minD.day)).replace(/\.$/,'')}.</div>`}
+  else if(R.drv>0.05){M.innerHTML=`<div class="box neutralbox">Ohne Sonnenladen fällt der Ladestand bis ${esc(dayShort(lastD.day)).replace(/\.$/,'')} auf ${pc(lastD.end)}.</div>`}
+  else{M.innerHTML=`<div class="box neutralbox">Keine Fahrten und kein Sonnenladen geplant – der Ladestand bleibt bei ${pc(lastD.end)}.</div>`}
   T.innerHTML=`<thead><tr><th>Tag</th><th>km</th><th>Fahrt</th><th>Sonne</th><th>Abends</th></tr></thead><tbody>`+
-    R.list.map(d=>`<tr><td>${esc(dayShort(d.day))}${S.away[d.wd]?' <span class="hint">weg</span>':''}</td><td>${d.km}</td><td>${d.drv>0.05?'−'+fmt(d.drv):'–'}</td><td>${d.sol>0.05?'+'+fmt(d.sol):'–'}</td><td style="font-weight:700;color:${d.min<R.res?'var(--warn)':'inherit'}">${pc(d.end)}</td></tr>`).join('')+'</tbody>';
-  $('weekNote').textContent=`Fahrt und Sonne in kWh. Annahme: ${fmt(S.cons)} kWh/100 km, Abfahrt ${S.awayFrom} Uhr, Rückkehr ${S.awayTo} Uhr (je halbe Strecke). Geladen wird nur mit Sonne bis zum Ziel von ${S.target} %.`;
+    R.list.map(d=>`<tr><td>${esc(dayShort(d.day))}${S.away[d.wd]?' <span class="hint">weg</span>':''}</td><td>${d.km}${d.stat?` <span class="hint">${esc(d.stat)}</span>`:''}</td><td>${d.drv>0.05?'−'+fmt(d.drv):'–'}</td><td>${d.sol>0.05?'+'+fmt(d.sol):'–'}</td><td style="font-weight:700;color:${d.min<R.res?'var(--warn)':'inherit'}">${pc(d.end)}</td></tr>`).join('')+'</tbody>';
+  const today=R.list[0]&&R.list[0].stat;
+  $('weekNote').textContent=`Fahrt und Sonne in kWh. Annahme: ${fmt(S.cons)} kWh/100 km, Abfahrt ${S.awayFrom} Uhr, Rückkehr ${S.awayTo} Uhr (je halbe Strecke). Geladen wird nur mit Sonne bis zum Ziel von ${S.target} %.`+(today?` Heute schon gefahrene km stecken bereits im aktuellen Ladestand.`:'');
   drawSoc();
 }
 function drawSoc(){
-  const s=$('socChart');const R=F&&F._w;if(!R){s.innerHTML='';return}
+  const s=$('socChart');const R=F&&F._w;if(!R||!R.list.length){s.innerHTML='';return}
   const W=s.clientWidth,H=s.clientHeight;if(!W)return;
   const L=34,Rm=8,top=10,bot=22,cw=W-L-Rm,ch=H-top-bot;
-  const t0=+R.pts[0].t,t1=+R.pts[R.pts.length-1].t;
-  const x=t=>L+(+t-t0)/(t1-t0||1)*cw, y=v=>top+(1-v)*ch;
+  const t0=+pd(R.list[0].day),t1=+pd(R.list[R.list.length-1].day)+864e5; // whole days, like the surplus chart
+  const x=t=>L+(+t-t0)/(t1-t0)*cw, y=v=>top+(1-v)*ch;
   let o=`<rect x="${L}" y="${y(R.res)}" width="${cw}" height="${(R.res*ch).toFixed(1)}" fill="var(--warn)" opacity=".14"/>`;
   for(const g of[0,.2,.5,.8,1])o+=`<line x1="${L}" x2="${W-Rm}" y1="${y(g)}" y2="${y(g)}" stroke="var(--line)"/><text x="${L-5}" y="${y(g)+4}" text-anchor="end" font-size="11" fill="var(--mute)">${g*100}</text>`;
-  // day separators
-  let last='';for(const p of R.pts){const d=new Date(p.t);if(d.getHours()===0&&d.getMinutes()===0){const X=x(p.t);o+=`<line x1="${X}" x2="${X}" y1="${top}" y2="${H-bot}" stroke="var(--line)"/>`}}
-  R.list.forEach(d=>{const st=Math.max(t0,+pd(d.day)),en=Math.min(t1,+pd(d.day)+864e5);if(en-st<3*36e5)return;const lab=W<520?(dayShort(d.day)==='Heute'?'Heute':WD[d.wd]):dayShort(d.day);o+=`<text x="${((x(st)+x(en))/2).toFixed(1)}" y="${H-6}" text-anchor="middle" font-size="12" fill="var(--mute)">${esc(lab)}</text>`});
+  R.list.forEach((d,i)=>{const st=+pd(d.day),X=x(st);if(i)o+=`<line x1="${X}" x2="${X}" y1="${top}" y2="${H-bot}" stroke="var(--line)"/>`;
+    o+=`<text x="${((x(st)+x(st+864e5))/2).toFixed(1)}" y="${H-6}" text-anchor="middle" font-size="12" fill="var(--mute)">${esc(dayLab(d.day,W))}</text>`});
   const ty=y(S.target/100);o+=`<line x1="${L}" x2="${W-Rm}" y1="${ty}" y2="${ty}" stroke="var(--sun)" stroke-width="2" stroke-dasharray="5 4"/>`;
   const line=R.pts.map((p,i)=>(i?'L':'M')+x(p.t).toFixed(1)+','+y(p.v).toFixed(1)).join('');
-  o+=`<path d="${line}L${x(t1).toFixed(1)},${y(0)}L${L},${y(0)}Z" fill="var(--go)" opacity=".13"/><path d="${line}" fill="none" stroke="var(--go)" stroke-width="2.5" stroke-linejoin="round"/>`;
-  const lp=R.pts[R.pts.length-1];o+=`<circle cx="${x(lp.t)}" cy="${y(lp.v)}" r="4" fill="var(--go)"/>`;
+  const lp=R.pts[R.pts.length-1];
+  o+=`<path d="${line}L${x(lp.t).toFixed(1)},${y(0)}L${x(R.pts[0].t).toFixed(1)},${y(0)}Z" fill="var(--go)" opacity=".13"/><path d="${line}" fill="none" stroke="var(--go)" stroke-width="2.5" stroke-linejoin="round"/>`;
+  o+=`<circle cx="${x(R.pts[0].t)}" cy="${y(R.pts[0].v)}" r="3.5" fill="var(--card)" stroke="var(--go)" stroke-width="2"/><circle cx="${x(lp.t)}" cy="${y(lp.v)}" r="4" fill="var(--go)"/>`;
   s.innerHTML=o;
 }
 const socRO=new ResizeObserver(drawSoc);socRO.observe($('socChart'));
 
-/* ---------- render ---------- */
-const tm=d=>d.getHours()+':'+String(d.getMinutes()).padStart(2,'0');
-const th=d=>d.getMinutes()?tm(d):String(d.getHours());
-function renderCharge(){
-  $('socV').textContent=S.soc;$('targetV').textContent=S.target;
-  const R=$('result'),L=$('plan');
-  if(!F){R.className='res';R.innerHTML='<div class="when">Lade Vorhersage …</div>';L.innerHTML='';return}
-  const P=plan();F._p=P;
-  const pct=e=>Math.round(e/S.cap*100);
-  if(P.need<=0){R.className='res';R.innerHTML='<div class="when">Ziel schon erreicht</div><p>Kein Laden nötig.</p>';L.innerHTML='';drawChart();return}
-  const done=P.got>=P.need-0.01;
-  const first=P.win[0];
-  if(!first){
-    R.className='res bad';
-    R.innerHTML=`<div class="when">Kein Sonnenladen in 7 Tagen</div><p>Die Vorhersage reicht an keinem Tag für die Mindest-Ladeleistung von ${fmt(P.minKW)} kW. Versuch in den Einstellungen einen niedrigeren Solaranteil oder Ladestrom.</p>`;
-    L.innerHTML='';drawChart();return}
-  const end=P.win[P.win.length-1];
-  const head=`${dayName(first.day)}, ${tm(first.from)}–${tm(first.to)} Uhr`;
-  const sol=P.win.reduce((s,w)=>s+w.solar,0)*EFF;
-  const share=Math.round(sol/P.got*100);
-  R.className=done?'res':'res bad';
-  R.innerHTML=`<div class="when">${esc(head)}</div>
-   <p>${done?`Ziel ${S.target} % erreicht ${esc(dayName(end.day)).replace('Heute','heute').replace('Morgen','morgen')} gegen ${tm(end.to)} Uhr`:`Bis in 7 Tagen nur ${S.soc+pct(P.got)} % mit Sonne erreichbar`} · ${fmt(P.got)} kWh, davon ~${share} % Sonnenstrom.</p>
-   ${P.best&&(P.best.day!==first.day||+P.best.from!==+first.from)?`<p class="note">Stärkstes Fenster: ${esc(dayName(P.best.day))}, ${tm(P.best.from)}–${tm(P.best.to)} Uhr (bis ${fmt(P.best.e)} kWh)</p>`:''}`;
-  let soc=S.soc;
-  L.innerHTML=P.win.map(w=>{const a=soc;soc+=w.e/S.cap*100;return`<li><b>${esc(dayShort(w.day))}, ${th(w.from)}–${th(w.to)} Uhr</b><span>${fmt(w.e)} kWh</span><span>${Math.round(a)} → ${Math.round(soc)} %</span></li>`}).join('');
-  drawChart();
-}
-
-function drawChart(){
-  const s=$('chart');if(!F||!F._p){s.innerHTML='';return}
-  const W=s.clientWidth,H=s.clientHeight;if(!W)return;
-  const P=F._p,hrs=P.hrs;
-  // show only hours 6–20 to keep it readable
-  const vis=hrs.filter(h=>{const x=h.start.getHours();return x>=6&&x<20});
-  const top=14,bot=22,ch=H-top-bot;
-  const mx=Math.max(P.minKW*1.3,...vis.map(h=>h.sur),1);
-  const bw=W/vis.length;
-  const y=v=>top+ch-v/mx*ch;
-  let out='';
-  vis.forEach((h,i)=>{const x=i*bw;const hgt=h.sur/mx*ch;if(hgt>0.5)out+=`<rect x="${(x+bw*0.12).toFixed(1)}" y="${y(h.sur).toFixed(1)}" width="${(bw*0.76).toFixed(1)}" height="${hgt.toFixed(1)}" rx="1.5" fill="${h.use?'var(--go)':'var(--sun)'}" opacity="${h.end<new Date()?0.35:1}"/>`});
-  // day separators + labels
-  let last='';vis.forEach((h,i)=>{if(h.day!==last){last=h.day;const x=i*bw;out+=`<line x1="${x}" x2="${x}" y1="${top-6}" y2="${H-bot}" stroke="var(--line)"/><text x="${x+4}" y="${H-6}" font-size="12" fill="var(--mute)">${esc(W<520?(dayName(h.day)==='Heute'?'Heute':WD[pd(h.day).getDay()]):dayName(h.day))}</text>`}});
-  const ly=y(P.minKW*+S.minSun);
-  out+=`<line x1="0" x2="${W}" y1="${ly}" y2="${ly}" stroke="var(--warn)" stroke-dasharray="4 3"/>`;$('minLbl').textContent=fmt(P.minKW*+S.minSun)+' kW';
-  out+=`<line x1="0" x2="${W}" y1="${H-bot}" y2="${H-bot}" stroke="var(--mute)" opacity=".4"/>`;
-  s.innerHTML=out;
-}
-const chartRO=new ResizeObserver(drawChart);chartRO.observe($('chart'));
-
+/* ---------- render: sunshine table ---------- */
 function heat(v){if(v==null)return'background:transparent;color:var(--mute)';const a=Math.min(1,v/9);return`background:rgba(255,194,26,${(0.08+a*0.92).toFixed(2)});color:${a>0.55?'#3a2a00':'var(--ink)'}`}
 function renderSun(){
   const T=$('sunT');if(!F){T.innerHTML='';return}
-  const cols=MODELS.filter(m=>F.sun[m[0]]).map(m=>({k:m[0],n:m[2],t:m[1],v:F.sun[m[0]]}));
-  if(F.mos)cols.push({k:'mos',n:'MOSMIX',t:'DWD MOSMIX (Bright Sky)',v:F.mos});
-  let h=`<thead><tr><th>Tag</th><th title="Mittelwert">Ø</th>${cols.map(c=>`<th title="${esc(c.t)}">${esc(c.n)}</th>`).join('')}</tr></thead><tbody>`;
-  F.days.forEach((d,i)=>{const vals=cols.map(c=>c.v[i]).filter(v=>v!=null);const avg=vals.length?vals.reduce((a,b)=>a+b,0)/vals.length:null;
-    h+=`<tr><td>${esc(dayShort(d))}</td><td class="h avg" style="${heat(avg)}">${avg==null?'–':fmt(avg)}</td>${cols.map(c=>{const v=c.v[i];return`<td class="h" style="${heat(v)}">${v==null?'–':fmt(v)}</td>`}).join('')}</tr>`});
+  const all=MODELS.filter(m=>F.sun[m[0]]).map(m=>({k:m[0],n:m[2],t:m[1],v:F.sun[m[0]]}));
+  if(F.mos)all.push({k:'mos',n:'MOSMIX',t:'DWD MOSMIX (Bright Sky)',v:F.mos});
+  const cols=S.allSrc?all:all.filter(c=>c.k==='icon_seamless'||c.k==='mos');
+  let h=`<thead><tr><th>Tag</th><th title="Mittelwert aller Quellen">Ø</th><th title="kleinster bis größter Wert aller Quellen">Spanne</th>${cols.map(c=>`<th title="${esc(c.t)}">${esc(c.n)}</th>`).join('')}</tr></thead><tbody>`;
+  F.days.forEach((d,i)=>{const vals=srcVals(i);const avg=vals.length?vals.reduce((a,b)=>a+b,0)/vals.length:null;const c=conf(i);
+    h+=`<tr><td>${dot(c)}${esc(dayShort(d))}</td><td class="h avg" style="${heat(avg)}">${avg==null?'–':fmt(avg)}</td><td class="sp">${c?fmt(c.mn)+'–'+fmt(c.mx):'–'}</td>${cols.map(c=>{const v=c.v[i];return`<td class="h" style="${heat(v)}">${v==null?'–':fmt(v)}</td>`}).join('')}</tr>`});
   T.innerHTML=h+'</tbody>';
-  $('srcNote').textContent='Quellen: '+cols.map(c=>c.t).join(', ')+'. Modelle über Open-Meteo'+(F.mos&&F.mosSt?`, MOSMIX-Station ${F.mosSt}`:'')+'. „–“ = Modell rechnet so weit nicht voraus. Große Unterschiede zwischen den Quellen heißen: unsichere Lage.';
+  $('srcT').textContent=S.allSrc?'Weniger Quellen zeigen':`Alle ${all.length} Quellen zeigen`;
+  $('srcNote').textContent='Ø und Spanne immer aus allen Quellen: '+all.map(c=>c.t).join(', ')+'. Modelle über Open-Meteo'+(F.mos&&F.mosSt?`, MOSMIX-Station ${F.mosSt}`:'')+'. „–“ = Quelle rechnet so weit nicht voraus.';
 }
+$('srcT').addEventListener('click',()=>{S.allSrc=!S.allSrc;save('sl-settings',S);renderSun()});
 
 function renderAll(){
   $('loc').textContent=S.name;
@@ -373,9 +463,11 @@ function renderAll(){
 let busy=false;
 async function refresh(){
   if(busy)return;busy=true;$('refresh').classList.add('spin');
-  try{F=await fetchAll();save('sl-forecast',{...F,_p:undefined});}
-  catch(e){ $('result').insertAdjacentHTML('beforeend',`<p class="err">Vorhersage nicht geladen: ${esc(e.message||e)}. ${F?'Zeige letzten Stand.':''}</p>`)}
+  let err='';
+  try{F=await fetchAll();save('sl-forecast',{...F,_p:undefined,_w:undefined});}
+  catch(e){err=e.message||String(e)}
   busy=false;$('refresh').classList.remove('spin');renderAll();
+  if(err)$('result').insertAdjacentHTML('beforeend',`<p class="err">Vorhersage nicht geladen: ${esc(err)}. ${F?'Zeige letzten Stand.':''}</p>`);
 }
 
 /* ---------- controls ---------- */
@@ -384,7 +476,7 @@ $('soc').addEventListener('input',e=>{S.soc=+e.target.value;save('sl-settings',S
 $('target').addEventListener('input',e=>{S.target=+e.target.value;save('sl-settings',S);renderCharge();renderWeek()});
 $('refresh').addEventListener('click',refresh);
 
-const fields=['kwp','base','tilt','az','cap','phases','minA','maxA','minSun','cons','reserve','awayFrom','awayTo'];
+const fields=['kwp','base','tilt','az','cap','phases','minA','maxA','minSun','cons','reserve','awayFrom','awayTo','price'];
 let pending=null;
 $('openSet').addEventListener('click',()=>{for(const f of fields)$(f).value=typeof S[f]==='number'?String(S[f]).replace('.',','):S[f];pending=null;$('hits').innerHTML='';$('q').value='';$('curLoc').textContent='Aktuell: '+S.name;$('set').showModal()});
 let qt;
@@ -409,7 +501,7 @@ $('set').addEventListener('close',()=>{
 });
 
 renderAll();
-if(!F||Date.now()-F.at>30*60e3||F.key!==`${S.lat},${S.lon},${S.tilt},${S.az}`)refresh();
+if(!F||!F.gtiLo||Date.now()-F.at>30*60e3||F.key!==`${S.lat},${S.lon},${S.tilt},${S.az}`)refresh();
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&F&&Date.now()-F.at>30*60e3)refresh()});
 if('serviceWorker'in navigator&&location.protocol!=='file:')navigator.serviceWorker.register('sw.js').catch(()=>{});
 }
